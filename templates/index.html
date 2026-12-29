@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyTrack — Student Expense &amp; Budget Tracker</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen antialiased">
+  <!-- Toast Notification -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="fixed top-5 right-5 z-50 hidden max-w-sm rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg transition-all"
+  ></div>
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          ₹
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-slate-900 tracking-tight">StudyTrack</h1>
+          <p class="text-xs text-slate-500">Student Expense &amp; Budget Tracker (INR ₹)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button
+          id="open-budget-modal-btn"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition"
+        >
+          Set Budget
+        </button>
+        <a
+          href="/api/export/csv"
+          class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition"
+        >
+          Export CSV
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- 4 Summary KPI Cards -->
+    <section aria-label="Budget Summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Monthly Budget</p>
+        <p id="kpi-budget" class="mt-2 text-2xl font-bold text-slate-900">₹0.00</p>
+        <p class="mt-1 text-xs text-slate-400">Base monthly allowance</p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Spent</p>
+        <p id="kpi-spent" class="mt-2 text-2xl font-bold text-rose-600">₹0.00</p>
+        <p id="kpi-income-note" class="mt-1 text-xs text-slate-400">Income added: ₹0.00</p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Remaining Balance</p>
+        <p id="kpi-balance" class="mt-2 text-2xl font-bold text-emerald-600">₹0.00</p>
+        <p class="mt-1 text-xs text-slate-400">Budget + Income − Spent</p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Transactions</p>
+        <p id="kpi-count" class="mt-2 text-2xl font-bold text-slate-900">0</p>
+        <p class="mt-1 text-xs text-slate-400">Recorded entries</p>
+      </div>
+    </section>
+
+    <!-- Two-Column Main Area: Transaction Form + Doughnut Chart -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left: Add / Edit Transaction Form -->
+      <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h2 id="form-heading" class="text-lg font-semibold text-slate-900">Add Transaction</h2>
+          <span id="form-mode-badge" class="hidden rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+            Editing Mode
+          </span>
+        </div>
+
+        <form id="transaction-form" class="space-y-4">
+          <input type="hidden" id="tx-id" value="" />
+
+          <div>
+            <label for="tx-title" class="block text-sm font-medium text-slate-700 mb-1">Title</label>
+            <input
+              id="tx-title"
+              type="text"
+              required
+              maxlength="120"
+              placeholder="e.g., Mess Lunch, Metro Card, Textbook"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="tx-amount" class="block text-sm font-medium text-slate-700 mb-1">Amount (₹)</label>
+              <input
+                id="tx-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                required
+                placeholder="0.00"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              />
+            </div>
+
+            <div>
+              <label for="tx-type" class="block text-sm font-medium text-slate-700 mb-1">Type</label>
+              <select
+                id="tx-type"
+                required
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              >
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="tx-category" class="block text-sm font-medium text-slate-700 mb-1">Category</label>
+              <select
+                id="tx-category"
+                required
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              >
+                <option value="Food">Food</option>
+                <option value="Travel">Travel</option>
+                <option value="Hostel">Hostel</option>
+                <option value="Study">Study</option>
+                <option value="Entertainment">Entertainment</option>
+                <option value="Allowance">Allowance</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="tx-date" class="block text-sm font-medium text-slate-700 mb-1">Date</label>
+              <input
+                id="tx-date"
+                type="date"
+                required
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 pt-2">
+            <button
+              id="submit-tx-btn"
+              type="submit"
+              class="flex-1 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition"
+            >
+              Add Transaction
+            </button>
+            <button
+              id="cancel-edit-btn"
+              type="button"
+              class="hidden rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 transition"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Right: Expense Breakdown Doughnut Chart -->
+      <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-semibold text-slate-900">Expense Breakdown by Category</h2>
+            <p class="text-xs text-slate-500">Visualizing spending across student categories</p>
+          </div>
+        </div>
+
+        <div class="relative flex-1 min-h-[280px] flex items-center justify-center">
+          <canvas id="expense-chart" class="max-h-[300px]"></canvas>
+          <div id="chart-empty-state" class="hidden text-center py-10 px-4">
+            <p class="text-sm font-medium text-slate-500">No expenses recorded yet.</p>
+            <p class="text-xs text-slate-400 mt-1">Add an expense transaction to see your category breakdown.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Section: Transaction History Table -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-semibold text-slate-900">Transaction History</h2>
+          <p class="text-xs text-slate-500">Search, filter, edit, or delete your entries</p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Search by title..."
+            class="w-full sm:w-60 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+          />
+          <select
+            id="category-filter"
+            class="w-full sm:w-44 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+          >
+            <option value="All">All Categories</option>
+            <option value="Food">Food</option>
+            <option value="Travel">Travel</option>
+            <option value="Hostel">Hostel</option>
+            <option value="Study">Study</option>
+            <option value="Entertainment">Entertainment</option>
+            <option value="Allowance">Allowance</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <tr>
+              <th class="px-6 py-3">Date</th>
+              <th class="px-6 py-3">Title</th>
+              <th class="px-6 py-3">Category</th>
+              <th class="px-6 py-3">Type</th>
+              <th class="px-6 py-3 text-right">Amount</th>
+              <th class="px-6 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="transactions-tbody" class="divide-y divide-slate-100 bg-white">
+            <tr>
+              <td colspan="6" class="px-6 py-10 text-center text-slate-400">
+                Loading transactions...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Monthly Budget Modal -->
+  <div
+    id="budget-modal"
+    class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/50 p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="budget-modal-title"
+  >
+    <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="budget-modal-title" class="text-lg font-semibold text-slate-900">Set Monthly Budget</h3>
+        <button
+          id="close-budget-modal-btn"
+          type="button"
+          class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          aria-label="Close modal"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form id="budget-form" class="space-y-4">
+        <div>
+          <label for="budget-input" class="block text-sm font-medium text-slate-700 mb-1">
+            Monthly Budget (₹)
+          </label>
+          <input
+            id="budget-input"
+            type="number"
+            step="0.01"
+            min="1"
+            required
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+          />
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button
+            id="cancel-budget-btn"
+            type="button"
+            class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          >
+            Save Budget
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
